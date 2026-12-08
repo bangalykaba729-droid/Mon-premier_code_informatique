@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Administration - OutiShop</title>
+    <link rel="stylesheet" href="Boostrap/css/bootstrap.min.css">
+    <link href="https://jsdelivr.net" rel="stylesheet">
+    <link rel="stylesheet" href="https://cloudflare.com">
+</head>
+<body class="bg-light">
+    
+    <nav class="navbar navbar-dark bg-dark mb-5">
+        <div class="container">
+            <a class="navbar-brand" href="index.html">🔧 OutiShop - Admin</a>
+            <div class="d-flex">
+                <a class="btn btn-outline-light me-2" href="index.html">Voir le site</a>
+                <button id="btn-logout" class="btn btn-danger d-none">Déconnexion</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <!-- FORMULAIRE DE CONNEXION -->
+        <div id="section-login" class="row justify-content-center">
+            <div class="col-md-4">
+                <div class="card shadow">
+                    <div class="card-body">
+                        <h3 class="card-title text-center mb-4">Connexion Admin</h3>
+                        <div id="login-error" class="alert alert-danger d-none">Mot de passe incorrect.</div>
+                        <form id="form-login">
+                            <div class="mb-3">
+                                <label class="form-label">Mot de passe unique du propriétaire</label>
+                                <input type="password" id="admin-password" class="form-control" required>
+                            </div>
+                            <button type="submit" class="btn btn-primary w-100">Accéder</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ESPACE ADMIN GESTION (Masqué par défaut) -->
+        <div id="section-admin" class="row d-none">
+            <!-- Formulaire d'Ajout -->
+            <div class="col-md-5 mb-4">
+                <div class="card shadow-sm">
+                    <div class="card-body">
+                        <h4 class="mb-3">Ajouter un nouveau produit</h4>
+                        <div id="add-success" class="alert alert-success d-none">Produit ajouté avec succès !</div>
+                        <form id="form-produit">
+                            <div class="mb-3">
+                                <label class="form-label">Nom de l'outil</label>
+                                <input type="text" id="p-nom" class="form-control" required>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Description</label>
+                                <textarea id="p-desc" class="form-control" rows="3" required></textarea>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Prix (FG)</label>
+                                <input type="number" id="p-prix" step="0.01" class="form-control" required>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Photo du produit</label>
+                                <input type="file" id="p-image" class="form-control" accept="image/*" required>
+                            </div>
+                            <button type="submit" class="btn btn-success w-100">Ajouter l'outil</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Liste pour Suppression -->
+            <div class="col-md-7">
+                <div class="card shadow-sm">
+                    <div class="card-body">
+                        <h4 class="mb-3">Liste des produits en stock</h4>
+                        <div class="table-responsive">
+                            <table class="table table-striped align-middle">
+                                <thead>
+                                    <tr>
+                                        <th>Aperçu</th>
+                                        <th>Nom</th>
+                                        <th>Prix</th>
+                                        <th>Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="table-admin-produits">
+                                    <!-- Inséré par JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="bg-dark text-white text-center py-3 mt-5">
+        <p class="mb-0">&copy; 2026 OutiShop - Tous droits réservés.</p>
+    </footer>
+
+    <!-- LOGIQUE JAVASCRIPT GESTION -->
+    <script>
+        const ADMIN_PASSWORD = "admin123"; // Correspond au mot de passe de votre fichier config.php
+
+        document.addEventListener("DOMContentLoaded", () => {
+            const sectionLogin = document.getElementById("section-login");
+            const sectionAdmin = document.getElementById("section-admin");
+            const btnLogout = document.getElementById("btn-logout");
+            
+            // Vérifier si déjà connecté via sessionStorage
+            if (sessionStorage.getItem("is_admin") === "true") {
+                afficherEspaceAdmin();
+            }
+
+            // Gestion de la connexion
+            document.getElementById("form-login").addEventListener("submit", (e) => {
+                e.preventDefault();
+                const mdpInput = document.getElementById("admin-password").value;
+                if (mdpInput === ADMIN_PASSWORD) {
+                    sessionStorage.setItem("is_admin", "true");
+                    afficherEspaceAdmin();
+                } else {
+                    document.getElementById("login-error").classList.remove("d-none");
+                }
+            });
+
+            // Déconnexion
+            btnLogout.addEventListener("click", () => {
+                sessionStorage.removeItem("is_admin");
+                window.location.reload();
+            });
+
+            // Gestion de l'ajout de produit avec conversion de l'image en Base64
+            document.getElementById("form-produit").addEventListener("submit", (e) => {
+                e.preventDefault();
+                const nom = document.getElementById("p-nom").value;
+                const description = document.getElementById("p-desc").value;
+                const prix = document.getElementById("p-prix").value;
+                const fileInput = document.getElementById("p-image").files[0];
+
+                const reader = new FileReader();
+                reader.onloadend = () => {
+                    const produits = JSON.parse(localStorage.getItem("produits")) || [];
+                    const nouveauProduit = {
+                        id: Date.now(), // ID unique basé sur le temps
+                        nom: nom,
+                        description: description,
+                        prix: parseFloat(prix),
+                        image: reader.result // Chaîne base64 de l'image
+                    };
+
+                    produits.unshift(nouveauProduit); // Ajoute en haut de liste
+                    localStorage.setItem("produits", JSON.stringify(produits));
+
+                    // Notification & Reset
+                    document.getElementById("add-success").classList.remove("d-none");
+                    document.getElementById("form-produit").reset();
+                    chargerTableauAdmin();
+                    setTimeout(() => document.getElementById("add-success").classList.add("d-none"), 3000);
+                };
+                
+                if (fileInput) {
+                    reader.readAsDataURL(fileInput);
+                }
+            });
+        });
+
+        function afficherEspaceAdmin() {
+            document.getElementById("section-login").classList.add("d-none");
+            document.getElementById("section-admin").classList.remove("d-none");
+            document.getElementById("btn-logout").classList.remove("d-none");
+            chargerTableauAdmin();
+        }
+
+        function chargerTableauAdmin() {
+            const tbody = document.getElementById("table-admin-produits");
+            const produits = JSON.parse(localStorage.getItem("produits")) || [];
+
+            if (produits.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted">Aucun produit en stock.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = produits.map(p => `
+                <tr>
+                    <td><img src="${p.image}" width="50" height="50" style="object-fit: cover;" class="rounded"></td>
+                    <td>${p.nom}</td>
+                    <td>${parseFloat(p.prix).toLocaleString('fr-FR')} FG</td>
+                    <td>
+                        <button class="btn btn-danger btn-sm" onclick="supprimerProduit(${p.id})">Supprimer</button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        // Fonction globale pour supprimer un produit
+        window.supprimerProduit = function(id) {
+            if (confirm("Êtes-vous sûr de vouloir supprimer cet outil ?")) {
+                let produits = JSON.parse(localStorage.getItem("produits")) || [];
+                produits = produits.filter(p => p.id !== id);
+                localStorage.setItem("produits", JSON.stringify(produits));
+                chargerTableauAdmin();
+            }
+        }
+    </script>
+</body>
+</html>
